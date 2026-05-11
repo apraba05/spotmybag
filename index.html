@@ -345,6 +345,16 @@
     color: var(--ink-3);
     font-size: 10px;
   }
+  .step.done .helper {
+    color: var(--coral);
+    font-weight: 700;
+    background: var(--coral-soft);
+    border: 1px solid var(--coral);
+    padding: 2px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
+  }
+  .step.done .helper::before { content: "✓ "; }
 
   /* Upload tag */
   .tag-zone {
@@ -1044,6 +1054,7 @@
     align-items: center;
     gap: 14px;
   }
+  .not-found-card[hidden] { display: none; }
   .not-found-icon {
     width: 60px; height: 60px;
     border-radius: 50%;
@@ -1724,6 +1735,7 @@
       <div class="step-meta">
         <span class="step-code"><span>TAR</span><span class="slash">/</span><span>02</span></span>
         Tarmac pile
+        <span class="helper" id="step2Helper">1 wide shot</span>
       </div>
       <button class="tag-zone" id="zone2" type="button" aria-label="Photograph the luggage pile">
         <div class="tag-placeholder">
@@ -1774,7 +1786,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
       </svg>
-      Initiate Search
+      <span id="findBtnLabel">Initiate Search</span>
     </button>
     <p class="footer-hint">Powered by xAI Grok · Free with reasonable limits</p>
 
@@ -2133,8 +2145,10 @@
   const renderPileZone = () => {
     const zone = $("zone2");
     const step = $("step2");
+    const helper = $("step2Helper");
     if (!state.pile) {
       step.classList.remove("done");
+      helper.textContent = "1 wide shot";
       zone.outerHTML = `
         <button class="tag-zone" id="zone2" type="button" aria-label="Photograph the luggage pile">
           <div class="tag-placeholder">
@@ -2154,6 +2168,7 @@
       return;
     }
     step.classList.add("done");
+    helper.textContent = "Pile captured";
     zone.outerHTML = `
       <button class="tag-zone has-image" id="zone2" type="button">
         <img class="preview-img" src="${state.pile.dataUrl}" alt="The pile" />
@@ -2202,10 +2217,24 @@
   bindFileInputs();
 
   const updateFindBtn = () => {
-    const ready = state.bag.length >= 1 && state.pile;
+    const hasBag = state.bag.length >= 1;
+    const hasPile = !!state.pile;
+    const ready = hasBag && hasPile;
     $("findBtn").disabled = !ready;
-    if (!ready) setStatus("AWAITING INPUT", "— ADD SCAN + PILE PHOTO");
-    else setStatus("READY", "— TAP INITIATE TO LOCATE");
+    const label = $("findBtnLabel");
+    if (ready) {
+      label.textContent = "Initiate Search";
+      setStatus("READY", "— TAP INITIATE TO LOCATE");
+    } else if (!hasBag && !hasPile) {
+      label.textContent = "Add bag scan + pile photo";
+      setStatus("AWAITING INPUT", "— ADD SCAN + PILE PHOTO");
+    } else if (!hasBag) {
+      label.textContent = "Add bag scan first";
+      setStatus("AWAITING INPUT", "— ADD BAG SCAN");
+    } else {
+      label.textContent = "Add pile photo first";
+      setStatus("AWAITING INPUT", "— ADD PILE PHOTO");
+    }
   };
 
   // ============== Flight info ==============
