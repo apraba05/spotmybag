@@ -1,0 +1,2892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#faf6ed" />
+<meta name="description" content="Find your bag in the luggage pile on the tarmac. Scan it from every angle and let AI spot it for you." />
+
+<meta property="og:type" content="website" />
+<meta property="og:title" content="SpotMyBag" />
+<meta property="og:description" content="Lost in a sea of black suitcases? Scan your bag from every angle and let AI find it on the tarmac." />
+<meta property="og:image" content="./og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="SpotMyBag" />
+<meta name="twitter:description" content="AI luggage finder for your next flight." />
+<meta name="twitter:image" content="./og.png" />
+
+<link rel="manifest" href="./manifest.json?v=2" />
+<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=2" />
+<link rel="icon" href="./favicon.ico?v=2" sizes="any" />
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=2" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2" />
+<meta name="apple-mobile-web-app-title" content="SpotMyBag" />
+<meta name="mobile-web-app-capable" content="yes" />
+
+<!-- Fonts: Instrument Serif (display) + DM Sans (UI) + IBM Plex Mono (data) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<title>SpotMyBag — Baggage Locator</title>
+
+<script defer src="/_vercel/insights/script.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    /* Vintage travel + modern app — cream paper, deep navy ink, warm coral stamp */
+    --bg:           #faf6ed;
+    --bg-warm:      #f3eee0;
+    --surface:      #ffffff;
+    --surface-warm: #f7f3e8;
+    --surface-dark: #1a1f2e;
+    --ink:          #1a1f2e;
+    --ink-2:        #4a5060;
+    --ink-3:        #8b94a4;
+    --ink-4:        #c8c0a8;
+    --rule:         #e8e1d0;
+    --rule-strong:  #cdc4ad;
+
+    --coral:        #f54b2a;
+    --coral-deep:   #d63a1c;
+    --coral-soft:   #fde4dc;
+    --coral-glow:   rgba(245,75,42,0.18);
+    --azure:        #0e5dd6;
+    --azure-soft:   #d8e6fb;
+    --amber:        #d68900;
+    --amber-soft:   #fcefcf;
+    --success:      #1a8b4d;
+    --error:        #c93922;
+
+    --radius:       18px;
+    --radius-sm:    12px;
+
+    --font-display: "Instrument Serif", "Times New Roman", Georgia, serif;
+    --font-sans:    "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background:
+      radial-gradient(ellipse at 90% -10%, var(--coral-soft) 0%, transparent 45%),
+      radial-gradient(ellipse at -10% 110%, var(--azure-soft) 0%, transparent 50%),
+      var(--bg);
+  }
+
+  /* Subtle paper grain via tiny scattered dots */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 18% 24%, rgba(26,31,46,0.06) 0, transparent 1.2px),
+      radial-gradient(circle at 47% 60%, rgba(26,31,46,0.05) 0, transparent 1px),
+      radial-gradient(circle at 78% 36%, rgba(26,31,46,0.05) 0, transparent 1px),
+      radial-gradient(circle at 32% 82%, rgba(26,31,46,0.04) 0, transparent 1px),
+      radial-gradient(circle at 88% 88%, rgba(26,31,46,0.05) 0, transparent 1.2px);
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: multiply;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 410px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ====== Top airline-stripe (now coral/amber/navy — premium travel vibes) ====== */
+  .top-stripe {
+    height: 4px;
+    background: linear-gradient(90deg,
+      var(--coral) 0% 33%,
+      var(--amber) 33% 66%,
+      var(--ink) 66% 100%);
+  }
+
+  /* ====== Header ====== */
+  header {
+    padding: 18px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .logo {
+    width: 38px; height: 38px;
+    border-radius: 11px;
+    background: var(--coral);
+    color: #ffffff;
+    display: grid; place-items: center;
+    box-shadow: 0 8px 22px -6px var(--coral-glow), inset 0 0 0 1.5px rgba(255,255,255,0.18);
+    position: relative;
+  }
+  .logo svg { width: 20px; height: 20px; }
+
+  .brand-text { display: flex; flex-direction: column; line-height: 1; }
+  .brand-name {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: -0.4px;
+    color: var(--ink);
+    line-height: 0.9;
+  }
+  .brand-name em {
+    font-style: italic;
+    color: var(--coral);
+  }
+  .brand-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 1.5px;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  .header-actions { display: flex; align-items: center; gap: 6px; }
+
+  .icon-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink-2);
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: transform 0.15s, color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .install-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 13px 8px 11px;
+    border-radius: 999px;
+    background: var(--coral);
+    color: #ffffff;
+    border: none;
+    font-family: var(--font-mono);
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    box-shadow: 0 6px 16px -4px var(--coral-glow);
+  }
+  .install-chip:active { transform: scale(0.95); }
+  .install-chip svg { width: 12px; height: 12px; }
+
+  /* ====== Main ====== */
+  main {
+    flex: 1;
+    padding: 6px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* Status strip */
+  .status-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    letter-spacing: 0.4px;
+    box-shadow: 0 1px 0 rgba(26,31,46,0.04);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 10px rgba(26,139,77,0.4);
+    animation: pulseDot 2.4s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .status-strip .label { color: var(--ink-3); }
+  .status-strip .value { color: var(--ink); font-weight: 600; }
+  .status-strip .ticker {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.45; }
+  }
+
+  /* ====== Hero illustration (tarmac scene) ====== */
+  .hero-scene {
+    width: 100%;
+    aspect-ratio: 410 / 170;
+    margin: 4px 0 6px;
+    overflow: visible;
+    position: relative;
+  }
+  .hero-scene svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  /* Plane bobs gently — animation runs on a child <g> inside a static positioning parent */
+  .hero-scene .plane-drift {
+    animation: planeBob 5s ease-in-out infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  @keyframes planeBob {
+    0%, 100% { transform: rotate(20deg) translateY(0); }
+    50%      { transform: rotate(20deg) translateY(-2px); }
+  }
+
+  /* ====== Hero — editorial travel-mag treatment ====== */
+  .hero {
+    padding: 8px 0 0;
+    position: relative;
+    overflow: visible;
+  }
+  .hero-rule {
+    width: 36px;
+    height: 1px;
+    background: var(--coral);
+    margin-bottom: 14px;
+  }
+  .hero .kicker {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--coral);
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .hero h2 {
+    font-family: var(--font-display);
+    font-size: 56px;
+    line-height: 0.95;
+    font-weight: 400;
+    letter-spacing: -2px;
+    color: var(--ink);
+  }
+  .hero h2 em {
+    font-style: italic;
+    color: var(--coral);
+  }
+  .hero p {
+    margin-top: 16px;
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 340px;
+  }
+
+  /* ====== Step / Luggage tag ====== */
+  .step { display: flex; flex-direction: column; gap: 10px; }
+
+  .step-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .step-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 5px;
+    color: var(--coral);
+    font-weight: 700;
+    background: var(--surface-warm);
+  }
+  .step-code .slash { color: var(--ink-3); }
+  .step.done .step-code { border-color: var(--coral); background: var(--coral-soft); }
+  .step-meta .helper {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-size: 10px;
+  }
+
+  /* Upload tag */
+  .tag-zone {
+    position: relative;
+    width: 100%;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px dashed var(--rule-strong);
+    aspect-ratio: 16/10;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+    display: grid; place-items: center;
+    color: inherit;
+    font-family: inherit;
+    padding: 0;
+    box-shadow: 0 1px 2px rgba(26,31,46,0.04);
+  }
+  .tag-zone:hover { border-color: var(--ink-3); box-shadow: 0 4px 14px -4px rgba(26,31,46,0.08); }
+  .tag-zone:active { transform: scale(0.99); }
+  .tag-zone.has-image {
+    border-style: solid;
+    border-color: var(--coral);
+    background: #000;
+  }
+  /* Punch hole at top-left */
+  .tag-zone::before {
+    content: "";
+    position: absolute;
+    top: 14px; left: 14px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1.5px solid var(--rule-strong);
+    z-index: 2;
+    pointer-events: none;
+  }
+  /* Subtle dashed rip line below */
+  .tag-zone::after {
+    content: "";
+    position: absolute;
+    top: 38px; left: 8px; right: 8px;
+    height: 1px;
+    background-image: linear-gradient(90deg, var(--rule-strong) 50%, transparent 50%);
+    background-size: 6px 1px;
+    opacity: 0.7;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .tag-zone.has-image::before, .tag-zone.has-image::after { display: none; }
+
+  .tag-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    color: var(--ink-2);
+    pointer-events: none;
+    padding: 16px;
+    text-align: center;
+  }
+  .tag-icon {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--coral-soft);
+    display: grid; place-items: center;
+  }
+  .tag-icon svg { width: 24px; height: 24px; color: var(--coral); }
+  .tag-placeholder .ph-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--ink);
+    letter-spacing: -0.3px;
+    line-height: 1;
+  }
+  .tag-placeholder .ph-sub {
+    font-size: 11px; color: var(--ink-3);
+    font-family: var(--font-mono);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    margin-top: -2px;
+  }
+
+  /* Scan grid (after capture) */
+  .scan-grid-wrap {
+    width: 100%;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1.5px solid var(--coral);
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 6px 22px -10px var(--coral-glow);
+  }
+  .scan-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--surface-warm);
+    padding: 1px;
+  }
+  .scan-grid img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: #f0e8d4;
+  }
+  .scan-grid-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 14px;
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-2);
+    letter-spacing: 0.4px;
+  }
+  .scan-grid-bar .meta { display: flex; align-items: center; gap: 8px; }
+  .scan-grid-bar strong { color: var(--coral); font-weight: 700; }
+  .scan-grid-bar .actions { display: flex; gap: 6px; }
+  .pill-btn {
+    background: var(--surface-warm);
+    border: 1px solid var(--rule-strong);
+    color: var(--ink);
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.danger { color: var(--error); border-color: rgba(201,57,34,0.3); background: #fbe9e6; }
+
+  /* Pile preview */
+  .tag-zone img.preview-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .upload-overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 12px 14px;
+    background: linear-gradient(to top, rgba(0,0,0,0.85), transparent);
+    color: white;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .retake {
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    letter-spacing: 0.4px;
+  }
+
+  .file-input { display: none; }
+
+  /* ====== Flight info (collapsible) ====== */
+  .flight-card {
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 1px 2px rgba(26,31,46,0.04);
+  }
+  .flight-card.has-data { border-color: var(--coral); box-shadow: 0 4px 14px -6px var(--coral-glow); }
+  .flight-toggle {
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    text-align: left;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .flight-toggle .plus {
+    width: 26px; height: 26px;
+    border-radius: 7px;
+    background: var(--coral-soft);
+    color: var(--coral);
+    display: grid; place-items: center;
+    font-size: 17px;
+    font-weight: 600;
+    transition: transform 0.25s;
+  }
+  .flight-card.open .flight-toggle .plus { transform: rotate(45deg); }
+  .flight-toggle .ttl {
+    font-size: 14px; font-weight: 600; letter-spacing: -0.1px;
+  }
+  .flight-toggle .sub {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-3);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .flight-card.has-data .flight-toggle .sub { color: var(--coral); }
+  .flight-body {
+    display: none;
+    padding: 4px 14px 16px;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .flight-card.open .flight-body { display: flex; }
+
+  .flight-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 90px;
+    gap: 8px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-3);
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+  }
+  .field input {
+    background: var(--surface-warm);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 11px;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    outline: none;
+    text-transform: uppercase;
+    transition: border-color 0.15s;
+  }
+  .field input::placeholder { color: var(--ink-3); text-transform: none; letter-spacing: 0; }
+  .field input:focus { border-color: var(--coral); background: var(--surface); }
+
+  /* ====== Find button ====== */
+  .find-btn {
+    margin-top: 6px;
+    width: 100%;
+    padding: 19px;
+    border-radius: var(--radius);
+    border: none;
+    background: var(--coral);
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 14px 30px -10px var(--coral-glow), inset 0 1px 0 rgba(255,255,255,0.25);
+  }
+  .find-btn:hover:not(:disabled) { background: var(--coral-deep); }
+  .find-btn:active:not(:disabled) { transform: scale(0.98); }
+  .find-btn:disabled {
+    background: var(--surface-warm);
+    color: var(--ink-3);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .find-btn svg { width: 16px; height: 16px; }
+
+  .footer-hint {
+    text-align: center;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    margin-top: -2px;
+    text-transform: uppercase;
+  }
+
+  /* Runway markers — now in warm tones */
+  .runway {
+    margin-top: 14px;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .runway-line {
+    flex: 1;
+    height: 2px;
+    background-image: repeating-linear-gradient(90deg,
+      var(--rule-strong) 0 14px, transparent 14px 22px);
+    opacity: 0.7;
+  }
+  .runway-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-3);
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .runway-code .arrow-glyph { color: var(--coral); font-size: 11px; line-height: 1; }
+
+  /* ====== Toast ====== */
+  .error-toast {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-130%);
+    background: var(--error);
+    color: white;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    z-index: 300;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 14px 32px rgba(201,57,34,0.4);
+    max-width: 360px;
+    text-align: center;
+  }
+  .error-toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ====== Loading (radar in warm coral) ====== */
+  .loading-screen {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at center, var(--coral-soft) 0%, transparent 60%),
+      var(--bg);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 40px;
+  }
+  .loading-screen.show { display: flex; }
+
+  .radar {
+    position: relative;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at center, transparent 30%, rgba(245,75,42,0.06) 31%, transparent 32%),
+      radial-gradient(circle at center, transparent 60%, rgba(245,75,42,0.06) 61%, transparent 62%),
+      radial-gradient(circle at center, transparent 90%, rgba(245,75,42,0.06) 91%, transparent 92%);
+    border: 1px solid rgba(245,75,42,0.25);
+    box-shadow: inset 0 0 60px rgba(245,75,42,0.08), 0 0 60px rgba(245,75,42,0.1);
+    overflow: hidden;
+  }
+  .radar::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 50%;
+    width: 50%; height: 100%;
+    background: linear-gradient(90deg, transparent 0%, var(--coral) 100%);
+    opacity: 0.5;
+    transform-origin: left center;
+    animation: sweep 2.4s linear infinite;
+    filter: blur(2px);
+  }
+  .radar::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 12px; height: 12px;
+    margin: -6px;
+    border-radius: 50%;
+    background: var(--coral);
+    box-shadow: 0 0 20px var(--coral);
+  }
+  .radar .crosshair { position: absolute; inset: 0; }
+  .radar .crosshair::before, .radar .crosshair::after {
+    content: "";
+    position: absolute;
+    background: rgba(245,75,42,0.18);
+  }
+  .radar .crosshair::before { top: 50%; left: 0; right: 0; height: 1px; }
+  .radar .crosshair::after  { left: 50%; top: 0; bottom: 0; width: 1px; }
+  @keyframes sweep {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  .loading-text { text-align: center; max-width: 320px; }
+  .loading-text h3 {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--coral);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .loading-text p {
+    font-family: var(--font-display);
+    color: var(--ink);
+    font-size: 22px;
+    font-style: italic;
+    line-height: 1.2;
+    min-height: 26px;
+    transition: opacity 0.3s;
+  }
+
+  /* ====== Result (boarding pass) ====== */
+  .result-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .result-screen.show { display: flex; }
+
+  .result-inner {
+    width: 100%;
+    max-width: 410px;
+    margin: 0 auto;
+    padding: 14px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0 6px;
+  }
+  .back-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    display: grid; place-items: center;
+    cursor: pointer;
+  }
+  .back-btn:active { transform: scale(0.94); }
+  .back-btn svg { width: 16px; height: 16px; }
+  .result-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  /* Boarding pass card — card on cream paper */
+  .pass {
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 20px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--rule);
+    box-shadow: 0 24px 60px -20px rgba(26,31,46,0.18), 0 2px 6px rgba(26,31,46,0.06);
+  }
+
+  .pass-header {
+    background: linear-gradient(90deg, var(--coral) 0%, var(--coral-deep) 100%);
+    color: #ffffff;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .pass-header .pass-brand {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .pass-header .pass-brand svg { width: 14px; height: 14px; }
+  .pass-status {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.22);
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-size: 10px;
+  }
+  .pass-status.high   { background: rgba(255,255,255,0.25); }
+  .pass-status.medium { background: var(--amber); color: #2a1c00; }
+  .pass-status.low    { background: var(--ink); color: #ffffff; }
+
+  .pass-body { padding: 20px 20px 4px; display: flex; flex-direction: column; gap: 16px; }
+
+  .pass-route {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  .pass-route .col { display: flex; flex-direction: column; gap: 4px; }
+  .pass-route .col.right { text-align: right; align-items: flex-end; }
+  .pass-route .label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-3);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .pass-route .code {
+    font-family: var(--font-display);
+    font-size: 42px;
+    font-weight: 400;
+    line-height: 0.95;
+    letter-spacing: -1px;
+    color: var(--ink);
+  }
+  .pass-route .desc {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-3);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .pass-route .arrow {
+    width: 36px;
+    position: relative;
+    text-align: center;
+  }
+  .pass-route .arrow svg {
+    width: 28px; height: 28px;
+    color: var(--coral);
+  }
+
+  /* Annotated pile image with spotlight */
+  .annotated {
+    --cx: 50%;
+    --cy: 50%;
+    --rx: 12%;
+    --ry: 18%;
+    --acc: var(--coral);
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 16/10;
+  }
+  .annotated img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .spotlight-mask {
+    position: absolute; inset: 0;
+    background: rgba(26,31,46,0.62);
+    -webkit-mask: radial-gradient(ellipse var(--rx) var(--ry) at var(--cx) var(--cy),
+                  transparent 50%, rgba(0,0,0,0.4) 75%, black 100%);
+            mask: radial-gradient(ellipse var(--rx) var(--ry) at var(--cx) var(--cy),
+                  transparent 50%, rgba(0,0,0,0.4) 75%, black 100%);
+    pointer-events: none;
+  }
+  .spotlight-ring {
+    position: absolute;
+    left: var(--cx);
+    top: var(--cy);
+    width: calc(var(--rx) * 2);
+    height: calc(var(--ry) * 2);
+    border-radius: 50%;
+    border: 2px solid var(--acc);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    box-shadow: 0 0 24px var(--acc), inset 0 0 16px color-mix(in srgb, var(--acc) 25%, transparent);
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+  .spotlight-ring-outer {
+    position: absolute;
+    left: var(--cx);
+    top: var(--cy);
+    width: calc(var(--rx) * 2.4);
+    height: calc(var(--ry) * 2.4);
+    border-radius: 50%;
+    border: 1px dashed var(--acc);
+    opacity: 0.55;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: ringRotate 18s linear infinite;
+    transform-origin: center center;
+  }
+  @keyframes ringPulse {
+    0%, 100% { box-shadow: 0 0 16px var(--acc), inset 0 0 10px color-mix(in srgb, var(--acc) 20%, transparent); border-width: 2px; }
+    50%      { box-shadow: 0 0 32px var(--acc), inset 0 0 22px color-mix(in srgb, var(--acc) 35%, transparent); border-width: 3px; }
+  }
+  @keyframes ringRotate {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to   { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+  .annotated.high   { --acc: #1a8b4d; }
+  .annotated.medium { --acc: #d68900; }
+  .annotated.low    { --acc: #f54b2a; }
+
+  .annotated-label {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px 6px 9px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    box-shadow: 0 6px 18px -4px rgba(0,0,0,0.5);
+    border: 1.5px solid;
+    z-index: 3;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  .annotated-label .arrow {
+    width: 12px; height: 12px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+  }
+  .annotated-label .arrow svg { width: 8px; height: 8px; }
+  .annotated.high   .annotated-label { background: #1a8b4d; color: #f0fbf5; border-color: #0c4f2a; }
+  .annotated.medium .annotated-label { background: #d68900; color: #2a1c00; border-color: #4d3500; }
+  .annotated.low    .annotated-label { background: #f54b2a; color: #ffffff; border-color: #5a1a0c; }
+  .annotated-label::after {
+    content: "";
+    position: absolute;
+    width: 1.5px;
+    background: currentColor;
+    opacity: 0.5;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .annotated-label.below::after { top: 100%; height: var(--connector-len, 28px); }
+  .annotated-label.above::after { bottom: 100%; height: var(--connector-len, 28px); }
+
+  .annotated.no-bbox .spotlight-mask,
+  .annotated.no-bbox .spotlight-ring,
+  .annotated.no-bbox .spotlight-ring-outer,
+  .annotated.no-bbox .annotated-label { display: none; }
+  .annotated.no-bbox::after {
+    content: "LOCATION UNCERTAIN — SEE NOTES";
+    position: absolute;
+    bottom: 10px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(26,31,46,0.85);
+    backdrop-filter: blur(6px);
+    color: var(--amber);
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    border: 1px solid rgba(214,137,0,0.5);
+  }
+
+  /* "Not found" state */
+  .not-found-card {
+    background: #fef5f3;
+    border: 1px solid var(--coral);
+    border-radius: 16px;
+    padding: 26px 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .not-found-icon {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: var(--coral-soft);
+    border: 1px solid var(--coral);
+    display: grid; place-items: center;
+    color: var(--coral);
+  }
+  .not-found-icon svg { width: 28px; height: 28px; }
+  .not-found-card h3 {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+  .not-found-card p {
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.5;
+    max-width: 290px;
+  }
+  .not-found-tips {
+    width: 100%;
+    margin-top: 6px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .not-found-tips .tip {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: 13px;
+    color: var(--ink);
+    line-height: 1.4;
+  }
+  .not-found-tips .tip-num {
+    flex-shrink: 0;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--coral-soft);
+    color: var(--coral);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    display: grid; place-items: center;
+    margin-top: 1px;
+  }
+
+  .pass.not-found .pass-route,
+  .pass.not-found .annotated,
+  .pass.not-found .pass-section.location,
+  .pass.not-found .pass-section.matched-section,
+  .pass.not-found #resNotesSection { display: none; }
+
+  .pass-section {
+    border-top: 1px dashed var(--rule-strong);
+    padding-top: 14px;
+  }
+  .pass-section h4 {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-3);
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .pass-section p, .pass-section li {
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .pass-section ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .pass-section.location p {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: -0.4px;
+    line-height: 1.2;
+  }
+
+  .pass-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 12px 0 0;
+  }
+  .pass-meta { display: flex; flex-direction: column; gap: 4px; }
+  .pass-meta .label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--ink-3);
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+  }
+  .pass-meta .value {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.2px;
+  }
+
+  /* Perforated divider */
+  .pass-perf {
+    position: relative;
+    height: 18px;
+    background:
+      repeating-linear-gradient(90deg, var(--rule-strong) 0 6px, transparent 6px 12px) center / 100% 1px no-repeat;
+    margin: 0 14px;
+  }
+  .pass-perf::before, .pass-perf::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  .pass-perf::before { left: -22px; }
+  .pass-perf::after  { right: -22px; }
+
+  .pass-stub {
+    padding: 16px 20px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .pass-stub .stub-meta { display: flex; flex-direction: column; gap: 2px; }
+  .pass-stub .stub-meta .label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--ink-3);
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+  }
+  .pass-stub .stub-meta .value {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .pass-stub .barcode {
+    flex: 1;
+    height: 38px;
+    background: repeating-linear-gradient(90deg,
+      var(--ink) 0 1px, transparent 1px 3px,
+      var(--ink) 3px 5px, transparent 5px 6px,
+      var(--ink) 6px 8px, transparent 8px 11px);
+    margin: 0 10px;
+    align-self: center;
+  }
+
+  .ref-thumbs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .ref-thumbs img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--surface-warm);
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+  }
+  .btn-secondary {
+    flex: 1;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .btn-secondary:active { transform: scale(0.98); }
+  .btn-secondary svg { width: 13px; height: 13px; }
+  .btn-secondary.primary {
+    background: var(--coral);
+    color: #ffffff;
+    border-color: var(--coral);
+  }
+
+  /* ====== Modal ====== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,31,46,0.45);
+    backdrop-filter: blur(10px);
+    z-index: 200;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 410px;
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+    border-radius: 22px 22px 0 0;
+    padding: 26px 22px calc(22px + env(safe-area-inset-bottom));
+    animation: slideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to   { transform: translateY(0); }
+  }
+  .modal h3 {
+    font-family: var(--font-display);
+    font-size: 24px; font-weight: 400; margin-bottom: 6px; letter-spacing: -0.4px;
+  }
+  .modal p {
+    color: var(--ink-2);
+    font-size: 13.5px;
+    line-height: 1.55;
+    margin-bottom: 16px;
+  }
+  .modal a { color: var(--coral); text-decoration: none; font-weight: 600; }
+  .modal input {
+    width: 100%;
+    padding: 13px 14px;
+    border-radius: 10px;
+    background: var(--surface-warm);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font-size: 13px;
+    font-family: var(--font-mono);
+    margin-bottom: 12px;
+    outline: none;
+  }
+  .modal input:focus { border-color: var(--coral); background: var(--surface); }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions button {
+    flex: 1;
+    padding: 13px;
+    border-radius: 10px;
+    border: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .modal-cancel { background: var(--surface-warm); color: var(--ink); border: 1px solid var(--rule); }
+  .modal-save { background: var(--coral); color: #ffffff; }
+
+  /* ====== Camera (stays dark — natural for camera UI) ====== */
+  .cam {
+    position: fixed; inset: 0;
+    background: #000;
+    z-index: 250;
+    display: none;
+    flex-direction: column;
+  }
+  .cam.show { display: flex; }
+  .cam-stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background: #000;
+  }
+  .cam-stage video, .cam-stage img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    background: #000;
+  }
+  .cam-stage video.flipped { transform: scaleX(-1); }
+  .cam-flash {
+    position: absolute; inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease-out;
+    z-index: 5;
+  }
+  .cam-flash.fire { opacity: 0.9; transition: opacity 0s; }
+  .cam-grant {
+    position: absolute; inset: 0;
+    place-items: center;
+    color: #b8c0d0;
+    text-align: center;
+    padding: 24px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    z-index: 4;
+    background: rgba(0,0,0,0.65);
+    backdrop-filter: blur(6px);
+  }
+  .cam-grant:not([hidden]) { display: grid; }
+  .cam-grant[hidden] { display: none !important; }
+
+  .cam-top {
+    position: absolute;
+    top: env(safe-area-inset-top);
+    left: 0; right: 0;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+  }
+
+  .cam-icon-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: white;
+    display: grid; place-items: center;
+    cursor: pointer;
+  }
+  .cam-icon-btn:active { transform: scale(0.92); }
+  .cam-icon-btn svg { width: 16px; height: 16px; }
+
+  .cam-title {
+    color: white;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(10px);
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+
+  .cam-hint {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 64px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(10px);
+    color: white;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+    z-index: 9;
+    max-width: 88%;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .cam-progress {
+    position: absolute;
+    bottom: calc(env(safe-area-inset-bottom) + 150px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    z-index: 9;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(10px);
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .cam-progress .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    transition: background 0.2s, transform 0.2s;
+  }
+  .cam-progress .dot.filled { background: var(--coral); transform: scale(1.2); box-shadow: 0 0 6px var(--coral); }
+  .cam-progress .label {
+    color: white;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: 6px;
+    align-self: center;
+    letter-spacing: 0.5px;
+  }
+
+  .cam-strip {
+    position: absolute;
+    bottom: calc(env(safe-area-inset-bottom) + 150px);
+    left: 0; right: 0;
+    display: flex;
+    gap: 6px;
+    padding: 0 14px;
+    overflow-x: auto;
+    z-index: 9;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cam-strip img {
+    width: 52px; height: 52px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 2px solid var(--coral);
+    flex-shrink: 0;
+  }
+
+  .cam-bottom {
+    position: relative;
+    padding: 16px 24px calc(22px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    z-index: 10;
+  }
+
+  .cam-text-btn {
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: white;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 10px 14px;
+    text-align: center;
+    border-radius: 999px;
+    white-space: nowrap;
+    min-width: 76px;
+  }
+  .cam-text-btn:active { transform: scale(0.95); }
+  .cam-text-btn[hidden] { display: none; }
+  .cam-text-btn.left { justify-self: start; }
+  .cam-text-btn.right { justify-self: end; }
+  .cam-text-btn.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+    background: rgba(0,0,0,0.4);
+    border-color: rgba(255,255,255,0.1);
+  }
+  .cam-text-btn.ready {
+    background: var(--coral);
+    color: #ffffff;
+    border-color: var(--coral);
+    box-shadow: 0 6px 18px -4px var(--coral-glow);
+    animation: doneGlow 2.4s ease-in-out infinite;
+  }
+  @keyframes doneGlow {
+    0%, 100% { box-shadow: 0 6px 18px -4px var(--coral-glow); }
+    50%      { box-shadow: 0 8px 26px -2px rgba(245,75,42,0.55); }
+  }
+
+  .cam-shutter {
+    width: 76px; height: 76px;
+    border-radius: 50%;
+    background: white;
+    border: 4px solid rgba(255,255,255,0.35);
+    background-clip: padding-box;
+    cursor: pointer;
+    box-shadow: 0 0 0 2.5px rgba(255,255,255,0.55) inset;
+    transition: transform 0.1s;
+    justify-self: center;
+  }
+  .cam-shutter:active { transform: scale(0.92); }
+
+  .cam-action-pill {
+    padding: 11px 18px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: white;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .cam-action-pill.primary { background: var(--coral); color: #ffffff; border-color: var(--coral); }
+  .cam-action-pill:active { transform: scale(0.96); }
+
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 2px solid var(--coral);
+    outline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="top-stripe"></div>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <!-- Luggage tag with string hole + a "spot" -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 4h6a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>
+          <circle cx="12" cy="7" r="0.9" fill="currentColor"/>
+          <circle cx="12" cy="14" r="2.6" stroke-width="2"/>
+          <circle cx="12" cy="14" r="0.7" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Spot<em>My</em>Bag</span>
+        <span class="brand-tag">Baggage Locator</span>
+      </div>
+    </div>
+    <div class="header-actions" id="headerActions">
+      <button class="icon-btn" id="shareAppBtn" aria-label="Share app">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="keyBtn" aria-label="API key settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-strip">
+      <span class="status-dot"></span>
+      <span class="label">SYS</span>
+      <span class="value" id="sysStatus">READY</span>
+      <span class="ticker" id="sysTicker">— GROK VISION ONLINE</span>
+    </div>
+
+    <div class="hero-scene" aria-hidden="true">
+      <svg viewBox="0 0 410 170" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="tarmac-stripes" x="0" y="0" width="22" height="3" patternUnits="userSpaceOnUse">
+            <rect width="14" height="2" fill="#cdc4ad" y="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Horizon: subtle warmer band for the sky-tarmac transition -->
+        <rect x="0" y="105" width="410" height="65" fill="#f3eee0"/>
+        <rect x="0" y="113" width="410" height="2" fill="url(#tarmac-stripes)" opacity="0.6"/>
+
+        <!-- Sun / horizon glow disc (background) -->
+        <circle cx="100" cy="92" r="24" fill="#fde4dc" opacity="0.55"/>
+
+        <!-- Distant plane silhouette, banking right with vapor trail behind it -->
+        <g transform="translate(360 30)">
+          <g class="plane-drift" transform="rotate(20)">
+            <path d="M0 0 L3 18 L30 25 L30 30 L3 25 L3 38 L7 43 L7 46 L0 43 L-7 46 L-7 43 L-3 38 L-3 25 L-30 30 L-30 25 L-3 18 Z"
+                  fill="#1a1f2e" opacity="0.55"/>
+          </g>
+        </g>
+
+        <!-- Vapor trail extending back from the plane -->
+        <g opacity="0.4" stroke="#1a1f2e" stroke-linecap="round" fill="none">
+          <line x1="220" y1="55" x2="335" y2="35" stroke-width="1.2" stroke-dasharray="4 5"/>
+          <line x1="180" y1="62" x2="215" y2="56" stroke-width="1" stroke-dasharray="2 4" opacity="0.6"/>
+        </g>
+
+        <!-- Foreground: vintage rolling suitcase (left) -->
+        <g transform="translate(28 68)" stroke="#1a1f2e" stroke-width="2.2" fill="#faf6ed" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="12" width="64" height="68" rx="6"/>
+          <line x1="0" y1="34" x2="64" y2="34"/>
+          <path d="M22 12 Q22 0 32 0 Q42 0 42 12" fill="none"/>
+          <rect x="20" y="8" width="24" height="6" rx="2" fill="#1a1f2e"/>
+          <!-- Latches (amber) -->
+          <rect x="6" y="38" width="8" height="10" rx="1.5" fill="#d68900" stroke-width="1.2"/>
+          <rect x="50" y="38" width="8" height="10" rx="1.5" fill="#d68900" stroke-width="1.2"/>
+          <!-- Travel sticker (coral roundel with white inner ring) -->
+          <g transform="rotate(-12 32 60)">
+            <circle cx="32" cy="60" r="11" fill="#f54b2a" stroke="#1a1f2e" stroke-width="1.4"/>
+            <circle cx="32" cy="60" r="6" fill="none" stroke="#faf6ed" stroke-width="1.2"/>
+            <circle cx="32" cy="60" r="2" fill="#faf6ed"/>
+          </g>
+          <!-- Second small sticker for layered look -->
+          <g transform="rotate(8 46 75)">
+            <rect x="40" y="72" width="14" height="8" rx="1.5" fill="#d68900" stroke="#1a1f2e" stroke-width="1"/>
+          </g>
+          <!-- Wheels -->
+          <rect x="-2" y="80" width="8" height="8" rx="2" fill="#1a1f2e"/>
+          <rect x="58" y="80" width="8" height="8" rx="2" fill="#1a1f2e"/>
+        </g>
+
+        <!-- Foreground: duffel bag (middle-right) -->
+        <g transform="translate(140 100)" stroke="#1a1f2e" stroke-width="2.2" fill="#fde4dc" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M0 12 Q0 0 12 0 L78 0 Q90 0 90 12 L90 38 Q90 50 78 50 L12 50 Q0 50 0 38 Z"/>
+          <!-- Top zipper -->
+          <line x1="14" y1="6" x2="76" y2="6" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <!-- Handles -->
+          <path d="M22 0 Q22 -10 32 -10 L40 -10 Q50 -10 50 0" fill="none"/>
+          <path d="M50 0 Q50 -10 60 -10 L68 -10 Q78 -10 78 0" fill="none" opacity="0.65"/>
+          <!-- Tag dangling from handle (more visible) -->
+          <line x1="36" y1="-10" x2="36" y2="-2" stroke-width="1.2"/>
+          <rect x="30" y="-2" width="14" height="18" rx="1.5" fill="#f54b2a" stroke-width="1.2"/>
+          <circle cx="37" cy="2" r="1.2" fill="#1a1f2e" stroke="none"/>
+          <line x1="33" y1="8" x2="41" y2="8" stroke="#faf6ed" stroke-width="1"/>
+          <line x1="33" y1="11" x2="39" y2="11" stroke="#faf6ed" stroke-width="1"/>
+        </g>
+
+        <!-- Foreground: small carry-on (right) -->
+        <g transform="translate(320 75)" stroke="#1a1f2e" stroke-width="2.2" fill="#faf6ed" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="0" y="12" width="56" height="60" rx="5"/>
+          <line x1="0" y1="30" x2="56" y2="30"/>
+          <path d="M18 12 Q18 2 28 2 Q38 2 38 12" fill="none"/>
+          <rect x="16" y="8" width="24" height="6" rx="2" fill="#1a1f2e"/>
+          <!-- Tag dangling -->
+          <line x1="28" y1="2" x2="28" y2="-4" stroke-width="1.2"/>
+          <rect x="22" y="-12" width="12" height="14" fill="#d68900" stroke-width="1.2"/>
+          <circle cx="28" cy="-9" r="1" fill="#1a1f2e" stroke="none"/>
+          <!-- Wheels -->
+          <rect x="-2" y="72" width="6" height="7" rx="1.5" fill="#1a1f2e"/>
+          <rect x="52" y="72" width="6" height="7" rx="1.5" fill="#1a1f2e"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="hero">
+      <div class="hero-rule"></div>
+      <div class="kicker">AI Baggage Tracking</div>
+      <h2>Find your bag <em>on the tarmac.</em></h2>
+      <p>Scan it from every angle, snap the pile, and let computer vision pinpoint exactly where yours is sitting.</p>
+    </div>
+
+    <div class="step" id="step1">
+      <div class="step-meta">
+        <span class="step-code"><span>REF</span><span class="slash">/</span><span>01</span></span>
+        Reference scan
+        <span class="helper" id="step1Helper">4–8 angles</span>
+      </div>
+      <button class="tag-zone" id="zone1" type="button" aria-label="Scan your bag">
+        <div class="tag-placeholder">
+          <div class="tag-icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Suitcase -->
+              <rect x="9" y="11" width="14" height="13" rx="1.5"/>
+              <path d="M13 11 L13 8 Q13 7 14 7 L18 7 Q19 7 19 8 L19 11"/>
+              <line x1="9" y1="15" x2="23" y2="15"/>
+              <!-- 360 rotation arc around it -->
+              <path d="M5 16 a11 11 0 1 0 22 0" stroke-dasharray="2.5 2.5" opacity="0.55"/>
+              <polyline points="27 16 27 12 23 12" opacity="0.7"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ph-title">Start 360° scan</div>
+            <div class="ph-sub">Walk around your bag</div>
+          </div>
+        </div>
+      </button>
+      <input type="file" accept="image/*" multiple class="file-input" id="file1" />
+    </div>
+
+    <div class="step" id="step2">
+      <div class="step-meta">
+        <span class="step-code"><span>TAR</span><span class="slash">/</span><span>02</span></span>
+        Tarmac pile
+      </div>
+      <button class="tag-zone" id="zone2" type="button" aria-label="Photograph the luggage pile">
+        <div class="tag-placeholder">
+          <div class="tag-icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Stacked luggage pile -->
+              <rect x="3" y="20" width="11" height="9" rx="1"/>
+              <rect x="11" y="13" width="14" height="8" rx="1"/>
+              <rect x="18" y="6" width="11" height="8" rx="1"/>
+              <line x1="3" y1="23" x2="14" y2="23" opacity="0.5"/>
+              <line x1="11" y1="16" x2="25" y2="16" opacity="0.5"/>
+            </svg>
+          </div>
+          <div>
+            <div class="ph-title">Photograph the pile</div>
+            <div class="ph-sub">One wide shot</div>
+          </div>
+        </div>
+      </button>
+      <input type="file" accept="image/*" class="file-input" id="file2" />
+    </div>
+
+    <div class="flight-card" id="flightCard">
+      <button type="button" class="flight-toggle" id="flightToggle">
+        <span class="plus">+</span>
+        <span class="ttl">Flight info</span>
+        <span class="sub" id="flightSub">OPTIONAL</span>
+      </button>
+      <div class="flight-body">
+        <div class="flight-row">
+          <div class="field">
+            <label>Airline</label>
+            <input type="text" id="flightAirline" placeholder="Delta" maxlength="60" />
+          </div>
+          <div class="field">
+            <label>Flight #</label>
+            <input type="text" id="flightNo" placeholder="DL 142" maxlength="12" />
+          </div>
+          <div class="field">
+            <label>Arrival</label>
+            <input type="text" id="flightArrival" placeholder="LAX" maxlength="4" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="find-btn" id="findBtn" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      Initiate Search
+    </button>
+    <p class="footer-hint">Powered by xAI Grok · Free with reasonable limits</p>
+
+    <div class="runway" aria-hidden="true">
+      <span class="runway-code">RWY 27L</span>
+      <span class="runway-line"></span>
+      <span class="runway-code"><span class="arrow-glyph">▲</span> DEP</span>
+      <span class="runway-line"></span>
+      <span class="runway-code">GATE B14</span>
+    </div>
+  </main>
+</div>
+
+<div class="error-toast" id="toast"></div>
+
+<div class="loading-screen" id="loading">
+  <div class="radar"><div class="crosshair"></div></div>
+  <div class="loading-text">
+    <h3>Scanning Tarmac</h3>
+    <p id="loadingHint">Reading your bag's features…</p>
+  </div>
+</div>
+
+<div class="result-screen" id="result">
+  <div class="result-inner">
+    <div class="result-header">
+      <button class="back-btn" id="backBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+        </svg>
+      </button>
+      <span class="result-title">SEARCH RESULT</span>
+      <div style="width: 38px;"></div>
+    </div>
+
+    <div class="pass" id="pass">
+      <div class="pass-header">
+        <span class="pass-brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 4h6a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>
+            <circle cx="12" cy="14" r="2.6"/>
+          </svg>
+          SpotMyBag
+        </span>
+        <span class="pass-status high" id="passStatus">CONFIRMED</span>
+      </div>
+
+      <div class="pass-body">
+        <div class="pass-route">
+          <div class="col">
+            <span class="label">Reference</span>
+            <span class="code">YOU</span>
+            <span class="desc" id="routeFrom">Your bag</span>
+          </div>
+          <div class="arrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12h20M12 2l10 10-10 10"/>
+            </svg>
+          </div>
+          <div class="col right">
+            <span class="label">Located in</span>
+            <span class="code" id="routeTo">PILE</span>
+            <span class="desc" id="routeDesc">Tarmac pile</span>
+          </div>
+        </div>
+
+        <div class="annotated" id="annotated">
+          <img id="resultPileImg" alt="The pile" />
+          <div class="spotlight-mask" id="spotlightMask"></div>
+          <div class="spotlight-ring-outer" id="spotlightOuter"></div>
+          <div class="spotlight-ring" id="spotlightRing"></div>
+          <div class="annotated-label" id="spotlightLabel" hidden>FOUND HERE</div>
+        </div>
+
+        <div class="not-found-card" id="notFoundCard" hidden>
+          <div class="not-found-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              <line x1="8" y1="11" x2="14" y2="11"/>
+            </svg>
+          </div>
+          <h3>Bag not found in pile</h3>
+          <p id="notFoundMsg">Grok couldn't confidently match your bag to anything in the tarmac photo. It may not be in the shot, or the angle may be obscuring it.</p>
+          <div class="not-found-tips">
+            <div class="tip"><span class="tip-num">1</span><span>Walk closer to the pile and re-shoot a wider, sharper photo.</span></div>
+            <div class="tip"><span class="tip-num">2</span><span>Add more reference angles — especially of the side facing up in the pile.</span></div>
+            <div class="tip"><span class="tip-num">3</span><span>If you're certain it's there, look for distinctive features (tags, ribbons) in the pile photo manually.</span></div>
+          </div>
+        </div>
+
+        <div class="pass-section location">
+          <h4>Location</h4>
+          <p id="resLocation">—</p>
+        </div>
+
+        <div class="pass-section matched-section">
+          <h4>Matched features</h4>
+          <ul id="resMatched"></ul>
+        </div>
+
+        <div class="pass-section" id="resNotesSection">
+          <h4>Notes</h4>
+          <p id="resNotes">—</p>
+        </div>
+
+        <div class="pass-section">
+          <h4>Reference scan</h4>
+          <div class="ref-thumbs" id="resultRefThumbs"></div>
+        </div>
+
+        <div class="pass-meta-grid">
+          <div class="pass-meta">
+            <span class="label">Confidence</span>
+            <span class="value" id="metaConfidence">HIGH</span>
+          </div>
+          <div class="pass-meta">
+            <span class="label">Issued</span>
+            <span class="value" id="metaTime">--:--</span>
+          </div>
+          <div class="pass-meta" id="metaFlightWrap" hidden>
+            <span class="label">Flight</span>
+            <span class="value" id="metaFlight">—</span>
+          </div>
+          <div class="pass-meta" id="metaArrivalWrap" hidden>
+            <span class="label">Arrival</span>
+            <span class="value" id="metaArrival">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pass-perf"></div>
+
+      <div class="pass-stub">
+        <div class="stub-meta">
+          <span class="label">REF</span>
+          <span class="value" id="stubRef">SMB-—</span>
+        </div>
+        <div class="barcode" aria-hidden="true"></div>
+        <div class="stub-meta" style="text-align: right;">
+          <span class="label">SEQ</span>
+          <span class="value" id="stubSeq">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn-secondary" id="againBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        New Search
+      </button>
+      <button class="btn-secondary primary" id="shareBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+        </svg>
+        Share
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="keyModal">
+  <form class="modal" id="keyForm" autocomplete="off" onsubmit="return false;">
+    <h3>Use your own xAI key (optional)</h3>
+    <p>By default, SpotMyBag uses a shared key with rate limits. Add your own <a href="https://console.x.ai" target="_blank" rel="noopener">xAI key</a> to skip the limit and bill usage to your account. Stored only on this device. Leave blank to use the default.</p>
+    <input type="password" id="keyInput" name="xaiKey" placeholder="xai-… (optional)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <div class="modal-actions">
+      <button type="button" class="modal-cancel" id="keyCancel">Cancel</button>
+      <button type="submit" class="modal-save" id="keySave">Save</button>
+    </div>
+  </form>
+</div>
+
+<div class="cam" id="cam" aria-hidden="true">
+  <div class="cam-top">
+    <button class="cam-icon-btn" id="camClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+    <span class="cam-title" id="camTitle">PHOTOGRAPH BAG</span>
+    <button class="cam-icon-btn" id="camFlip" aria-label="Flip camera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="cam-stage">
+    <video id="camVideo" autoplay muted playsinline></video>
+    <img id="camPreview" alt="" hidden />
+    <div class="cam-flash" id="camFlash"></div>
+    <div class="cam-grant" id="camGrant" hidden>Tap allow when your browser asks for camera permission.</div>
+  </div>
+
+  <div class="cam-hint" id="camHint">WALK AROUND YOUR BAG · 4+ ANGLES</div>
+  <div class="cam-progress" id="camProgress" hidden></div>
+  <div class="cam-strip" id="camStrip" hidden></div>
+
+  <div class="cam-bottom" id="camBottom">
+    <button class="cam-text-btn left" id="camLibrary">Library</button>
+    <button class="cam-shutter" id="camShutter" aria-label="Capture"></button>
+    <button class="cam-text-btn right" id="camDone" hidden>Done</button>
+  </div>
+
+  <div class="cam-bottom" id="camReviewBottom" hidden>
+    <button class="cam-action-pill" id="camRetake">Retake</button>
+    <span></span>
+    <button class="cam-action-pill primary" id="camUse">Use Photo</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MODEL = "grok-4-fast-reasoning";
+  const STORAGE_KEY = "spotmybag.xaiKey";
+  const FLIGHT_KEY = "spotmybag.flight";
+  const MAX_BYTES = 2 * 1024 * 1024;
+  const COMPRESS_MAX_DIM = 1800;
+  const COMPRESS_QUALITY = 0.85;
+  const SCAN_MIN = 4;
+  const SCAN_MAX = 8;
+
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    bag: [],
+    pile: null,
+    apiKey: localStorage.getItem(STORAGE_KEY) || "",
+    flight: JSON.parse(localStorage.getItem(FLIGHT_KEY) || "null"),
+  };
+
+  // ============== Toast ==============
+  let toastTimer;
+  const showToast = (msg) => {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  };
+
+  const setStatus = (val, ticker = "") => {
+    $("sysStatus").textContent = val;
+    $("sysTicker").textContent = ticker || "— GROK VISION ONLINE";
+  };
+
+  // ============== Key modal ==============
+  const openKeyModal = () => {
+    $("keyInput").value = state.apiKey;
+    $("keyModal").classList.add("show");
+    setTimeout(() => $("keyInput").focus(), 100);
+  };
+  const closeKeyModal = () => $("keyModal").classList.remove("show");
+  $("keyBtn").addEventListener("click", openKeyModal);
+  $("keyCancel").addEventListener("click", closeKeyModal);
+  $("keySave").addEventListener("click", () => {
+    const v = $("keyInput").value.trim();
+    if (v && !v.startsWith("xai-")) { showToast("xAI keys start with \"xai-\"."); return; }
+    state.apiKey = v;
+    if (v) localStorage.setItem(STORAGE_KEY, v); else localStorage.removeItem(STORAGE_KEY);
+    closeKeyModal();
+    if (v) showToast("Key saved.");
+  });
+  $("keyModal").addEventListener("click", (e) => { if (e.target === $("keyModal")) closeKeyModal(); });
+
+  // ============== Image utilities ==============
+  const fileToDataURL = (file) => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+
+  const compressDataUrl = (dataUrl) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      const scale = Math.min(1, COMPRESS_MAX_DIM / Math.max(width, height));
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      resolve({ dataUrl: canvas.toDataURL("image/jpeg", COMPRESS_QUALITY), mediaType: "image/jpeg" });
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+
+  const stripDataUrl = (dataUrl) => dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+  const fileToImageRecord = async (file) => {
+    let dataUrl = await fileToDataURL(file);
+    let mediaType = file.type || "image/jpeg";
+    if (file.size > MAX_BYTES || !ALLOWED.includes(mediaType)) {
+      const c = await compressDataUrl(dataUrl);
+      dataUrl = c.dataUrl;
+      mediaType = c.mediaType;
+    }
+    return { dataUrl, base64: stripDataUrl(dataUrl), mediaType };
+  };
+
+  // ============== Render zones ==============
+  const renderBagZone = () => {
+    const zone = $("zone1");
+    const step = $("step1");
+    const helper = $("step1Helper");
+
+    if (state.bag.length === 0) {
+      step.classList.remove("done");
+      helper.textContent = "4–8 angles";
+      zone.outerHTML = `
+        <button class="tag-zone" id="zone1" type="button" aria-label="Scan your bag">
+          <div class="tag-placeholder">
+            <div class="tag-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9"/><polyline points="3 4 3 12 11 12"/>
+              </svg>
+            </div>
+            <div>
+              <div class="ph-title">Start 360° scan</div>
+              <div class="ph-sub">Walk around your bag</div>
+            </div>
+          </div>
+        </button>`;
+      bindBagZoneClick();
+      return;
+    }
+
+    step.classList.add("done");
+    helper.textContent = `${state.bag.length} angle${state.bag.length === 1 ? "" : "s"}`;
+    const grid = state.bag.map((img, i) => `<img src="${img.dataUrl}" alt="Angle ${i + 1}" />`).join("");
+    zone.outerHTML = `
+      <div class="scan-grid-wrap" id="zone1">
+        <div class="scan-grid">${grid}</div>
+        <div class="scan-grid-bar">
+          <div class="meta">REF · <strong>${state.bag.length}</strong> ANGLES CAPTURED</div>
+          <div class="actions">
+            <button class="pill-btn" id="bagAddMore" ${state.bag.length >= SCAN_MAX ? "disabled style='opacity:.4'" : ""}>+ ADD</button>
+            <button class="pill-btn danger" id="bagClear">CLEAR</button>
+          </div>
+        </div>
+      </div>`;
+    $("bagClear").addEventListener("click", (e) => { e.stopPropagation(); state.bag = []; renderBagZone(); updateFindBtn(); });
+    if (state.bag.length < SCAN_MAX) {
+      $("bagAddMore").addEventListener("click", (e) => { e.stopPropagation(); openCamera("bag"); });
+    }
+  };
+
+  const renderPileZone = () => {
+    const zone = $("zone2");
+    const step = $("step2");
+    if (!state.pile) {
+      step.classList.remove("done");
+      zone.outerHTML = `
+        <button class="tag-zone" id="zone2" type="button" aria-label="Photograph the luggage pile">
+          <div class="tag-placeholder">
+            <div class="tag-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="ph-title">Photograph the pile</div>
+              <div class="ph-sub">One wide shot</div>
+            </div>
+          </div>
+        </button>`;
+      bindPileZoneClick();
+      return;
+    }
+    step.classList.add("done");
+    zone.outerHTML = `
+      <button class="tag-zone has-image" id="zone2" type="button">
+        <img class="preview-img" src="${state.pile.dataUrl}" alt="The pile" />
+        <div class="upload-overlay">
+          <span>TAR · TARMAC PILE</span>
+          <button class="retake" type="button" id="pileRetake">Retake</button>
+        </div>
+      </button>`;
+    bindPileZoneClick();
+    $("pileRetake").addEventListener("click", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      state.pile = null; renderPileZone(); updateFindBtn();
+    });
+  };
+
+  const bindBagZoneClick = () => $("zone1").addEventListener("click", () => openCamera("bag"));
+  const bindPileZoneClick = () => $("zone2").addEventListener("click", () => openCamera("pile"));
+
+  const bindFileInputs = () => {
+    $("file1").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const remaining = SCAN_MAX - state.bag.length;
+      const toAdd = files.slice(0, remaining);
+      for (const f of toAdd) {
+        if (!f.type.startsWith("image/")) continue;
+        state.bag.push(await fileToImageRecord(f));
+      }
+      e.target.value = "";
+      renderBagZone();
+      updateFindBtn();
+    });
+    $("file2").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!f.type.startsWith("image/")) { showToast("Please pick an image."); return; }
+      state.pile = await fileToImageRecord(f);
+      e.target.value = "";
+      renderPileZone();
+      updateFindBtn();
+    });
+  };
+
+  bindBagZoneClick();
+  bindPileZoneClick();
+  bindFileInputs();
+
+  const updateFindBtn = () => {
+    const ready = state.bag.length >= 1 && state.pile;
+    $("findBtn").disabled = !ready;
+    if (!ready) setStatus("AWAITING INPUT", "— ADD SCAN + PILE PHOTO");
+    else setStatus("READY", "— TAP INITIATE TO LOCATE");
+  };
+
+  // ============== Flight info ==============
+  const flightCard = $("flightCard");
+  const flightToggle = $("flightToggle");
+  const flightSub = $("flightSub");
+
+  flightToggle.addEventListener("click", () => flightCard.classList.toggle("open"));
+
+  const fields = ["flightAirline", "flightNo", "flightArrival"];
+  if (state.flight) {
+    $("flightAirline").value = state.flight.airline || "";
+    $("flightNo").value = state.flight.flightNo || "";
+    $("flightArrival").value = state.flight.arrival || "";
+  }
+  const collectFlight = () => {
+    const airline = $("flightAirline").value.trim().slice(0, 60);
+    const flightNo = $("flightNo").value.trim().toUpperCase().slice(0, 12);
+    const arrival = $("flightArrival").value.trim().toUpperCase().slice(0, 4);
+    if (!airline && !flightNo && !arrival) return null;
+    return { airline, flightNo, arrival };
+  };
+  const updateFlightSub = () => {
+    const f = collectFlight();
+    if (f) {
+      flightCard.classList.add("has-data");
+      flightSub.textContent = [f.flightNo, f.arrival].filter(Boolean).join(" → ") || "ADDED";
+    } else {
+      flightCard.classList.remove("has-data");
+      flightSub.textContent = "OPTIONAL";
+    }
+  };
+  fields.forEach((id) => {
+    $(id).addEventListener("input", () => {
+      state.flight = collectFlight();
+      if (state.flight) localStorage.setItem(FLIGHT_KEY, JSON.stringify(state.flight));
+      else localStorage.removeItem(FLIGHT_KEY);
+      updateFlightSub();
+    });
+  });
+  updateFlightSub();
+
+  // ============== Camera ==============
+  let camStream = null;
+  let camFacing = "environment";
+  let camSlot = null;
+  let camMode = "single";
+  let camCapturedDataUrl = null;
+
+  const camEls = {
+    root: () => $("cam"),
+    video: () => $("camVideo"),
+    preview: () => $("camPreview"),
+    flash: () => $("camFlash"),
+    grant: () => $("camGrant"),
+    title: () => $("camTitle"),
+    hint: () => $("camHint"),
+    progress: () => $("camProgress"),
+    strip: () => $("camStrip"),
+    bottom: () => $("camBottom"),
+    reviewBottom: () => $("camReviewBottom"),
+    library: () => $("camLibrary"),
+    shutter: () => $("camShutter"),
+    done: () => $("camDone"),
+  };
+
+  const openCamera = async (slot) => {
+    camSlot = slot;
+    camMode = slot === "bag" ? "scan" : "single";
+    camCapturedDataUrl = null;
+
+    camEls.title().textContent = slot === "bag"
+      ? `REF SCAN · ${state.bag.length}/${SCAN_MAX}`
+      : "TAR PILE";
+    camEls.hint().textContent = slot === "bag"
+      ? "WALK AROUND YOUR BAG · 4+ ANGLES"
+      : "FRAME ENTIRE PILE · ONE WIDE SHOT";
+
+    if (camMode === "scan") {
+      renderProgressDots();
+      camEls.progress().hidden = false;
+      camEls.strip().hidden = state.bag.length === 0;
+      renderStrip();
+      updateDoneVisibility();
+    } else {
+      camEls.progress().hidden = true;
+      camEls.strip().hidden = true;
+      camEls.done().hidden = true;
+    }
+
+    enterLiveMode();
+    camEls.root().classList.add("show");
+    camEls.root().setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+
+    await startStream();
+  };
+
+  const closeCamera = () => {
+    stopStream();
+    camEls.root().classList.remove("show");
+    camEls.root().setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    camEls.preview().src = "";
+    camCapturedDataUrl = null;
+  };
+
+  const startStream = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      camEls.grant().hidden = false;
+      camEls.grant().textContent = "CAMERA NOT AVAILABLE — USE LIBRARY";
+      return;
+    }
+    try {
+      stopStream();
+      camEls.grant().hidden = false;
+      camEls.grant().textContent = "STARTING CAMERA…";
+      // Request the best resolution the device can give us. Hard min to avoid
+      // iOS Safari falling back to 720p when "ideal" is requested.
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: camFacing },
+          width:  { min: 1280, ideal: 2560 },
+          height: { min: 720,  ideal: 1440 },
+        },
+        audio: false,
+      });
+      const video = camEls.video();
+      video.srcObject = camStream;
+      video.classList.toggle("flipped", camFacing === "user");
+      camEls.grant().hidden = true;
+    } catch (err) {
+      console.warn("Camera failed:", err);
+      camEls.grant().hidden = false;
+      if (err.name === "NotAllowedError" || err.name === "SecurityError") {
+        camEls.grant().textContent = "PERMISSION DENIED — USE LIBRARY";
+      } else if (err.name === "NotFoundError") {
+        camEls.grant().textContent = "NO CAMERA FOUND";
+      } else {
+        camEls.grant().textContent = "CAMERA UNAVAILABLE — USE LIBRARY";
+      }
+    }
+  };
+
+  const stopStream = () => {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    const v = camEls.video();
+    if (v) v.srcObject = null;
+  };
+
+  const enterLiveMode = () => {
+    camEls.video().hidden = false;
+    camEls.preview().hidden = true;
+    camEls.bottom().hidden = false;
+    camEls.reviewBottom().hidden = true;
+  };
+
+  const enterReviewMode = () => {
+    camEls.video().hidden = true;
+    camEls.preview().hidden = false;
+    camEls.bottom().hidden = true;
+    camEls.reviewBottom().hidden = false;
+  };
+
+  const flashShutter = () => {
+    const f = camEls.flash();
+    f.classList.add("fire");
+    requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("fire")));
+  };
+
+  // Try ImageCapture API first (gets full sensor resolution on supported
+  // browsers — Chrome Android), fall back to drawing the video frame onto
+  // a canvas (works everywhere including iOS Safari).
+  const captureFrame = async () => {
+    const video = camEls.video();
+    if (!video.videoWidth) return null;
+
+    if (camStream && typeof window.ImageCapture === "function") {
+      try {
+        const track = camStream.getVideoTracks()[0];
+        if (track && track.readyState === "live") {
+          const ic = new ImageCapture(track);
+          const blob = await ic.takePhoto();
+          return await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result);
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+        }
+      } catch (e) { /* fall through to canvas */ }
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (camFacing === "user") { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.95);
+  };
+
+  const renderProgressDots = () => {
+    const total = SCAN_MAX;
+    const filled = state.bag.length;
+    const dots = Array.from({ length: total }, (_, i) =>
+      `<span class="dot ${i < filled ? "filled" : ""}"></span>`).join("");
+    camEls.progress().innerHTML = `${dots}<span class="label">${filled}/${total}</span>`;
+  };
+
+  const renderStrip = () => {
+    const strip = camEls.strip();
+    strip.innerHTML = state.bag.map((img, i) => `<img src="${img.dataUrl}" alt="${i + 1}" />`).join("");
+    strip.hidden = state.bag.length === 0;
+  };
+
+  const updateDoneVisibility = () => {
+    const btn = camEls.done();
+    if (camMode !== "scan") { btn.hidden = true; return; }
+    btn.hidden = false;
+    const count = state.bag.length;
+    if (count === 0) {
+      // No captures yet — hide so the live UI is uncluttered
+      btn.hidden = true;
+      return;
+    }
+    if (count >= SCAN_MIN) {
+      btn.classList.remove("disabled");
+      btn.classList.add("ready");
+      btn.textContent = `Done · ${count}`;
+    } else {
+      btn.classList.add("disabled");
+      btn.classList.remove("ready");
+      btn.textContent = `Done · ${count}/${SCAN_MIN}`;
+    }
+  };
+
+  camEls.shutter().addEventListener("click", async () => {
+    const dataUrl = await captureFrame();
+    if (!dataUrl) return;
+    flashShutter();
+    if (camMode === "scan") {
+      const c = await compressDataUrl(dataUrl);
+      state.bag.push({ dataUrl: c.dataUrl, base64: stripDataUrl(c.dataUrl), mediaType: c.mediaType });
+      camEls.title().textContent = `REF SCAN · ${state.bag.length}/${SCAN_MAX}`;
+      renderProgressDots();
+      renderStrip();
+      updateDoneVisibility();
+      if (state.bag.length >= SCAN_MAX) {
+        renderBagZone();
+        updateFindBtn();
+        closeCamera();
+        showToast("Got 8 angles — that's plenty.");
+      }
+    } else {
+      camCapturedDataUrl = dataUrl;
+      camEls.preview().src = dataUrl;
+      enterReviewMode();
+    }
+  });
+
+  $("camRetake").addEventListener("click", () => {
+    camCapturedDataUrl = null;
+    camEls.preview().src = "";
+    enterLiveMode();
+  });
+
+  $("camUse").addEventListener("click", async () => {
+    if (!camCapturedDataUrl || camSlot !== "pile") { closeCamera(); return; }
+    const c = await compressDataUrl(camCapturedDataUrl);
+    state.pile = { dataUrl: c.dataUrl, base64: stripDataUrl(c.dataUrl), mediaType: c.mediaType };
+    renderPileZone();
+    updateFindBtn();
+    closeCamera();
+  });
+
+  $("camDone").addEventListener("click", () => {
+    if (state.bag.length < SCAN_MIN) return;
+    renderBagZone();
+    updateFindBtn();
+    closeCamera();
+  });
+
+  $("camLibrary").addEventListener("click", () => {
+    const slot = camSlot;
+    closeCamera();
+    $(slot === "bag" ? "file1" : "file2").click();
+  });
+
+  $("camFlip").addEventListener("click", async () => {
+    camFacing = camFacing === "environment" ? "user" : "environment";
+    await startStream();
+  });
+
+  $("camClose").addEventListener("click", () => {
+    if (camSlot === "bag") { renderBagZone(); updateFindBtn(); }
+    closeCamera();
+  });
+
+  // ============== Loading hints ==============
+  const HINTS = [
+    "Reading your bag's features…",
+    "Mapping the tarmac…",
+    "Comparing colors and shapes…",
+    "Looking for stickers and tags…",
+    "Cross-checking handles and zippers…",
+    "Locking on target…",
+  ];
+  let hintTimer;
+  const startHints = () => {
+    let i = 0;
+    const el = $("loadingHint");
+    el.textContent = HINTS[0];
+    hintTimer = setInterval(() => {
+      i = (i + 1) % HINTS.length;
+      el.style.opacity = "0";
+      setTimeout(() => { el.textContent = HINTS[i]; el.style.opacity = "1"; }, 220);
+    }, 2200);
+  };
+  const stopHints = () => clearInterval(hintTimer);
+
+  // ============== Grok call ==============
+  const SYSTEM_PROMPT = `You are a luggage identification assistant. The first set of images are reference photos of a single user's bag, captured from multiple angles. Treat them as one bag. The final image is a crowd of luggage on a tarmac. Find which bag in the final image is most likely the user's. Estimate its bounding box as integers 0–100 (percent of pile image, origin top-left). If you can't localize, set bbox to null.
+
+Respond ONLY in valid minified JSON: {"location":"<phrase>","matched":["<feature>",...],"confidence":"High|Medium|Low","notes":"<1-2 sentences>","bbox":{"x":<int>,"y":<int>,"w":<int>,"h":<int>}}
+No markdown, no fences, no extra text.`;
+
+  const callGrok = async () => state.apiKey ? callGrokDirect() : callGrokViaProxy();
+
+  const callGrokViaProxy = async () => {
+    const body = {
+      bag: state.bag.map((img) => img.dataUrl),
+      pile: state.pile.dataUrl,
+      flight: state.flight || undefined,
+    };
+    const res = await fetch("/api/spot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try { const err = await res.json(); if (err && err.error) msg = err.error; } catch {}
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const text = (data.text || "").trim();
+    if (!text) throw new Error("Grok returned an empty response.");
+    return parseGrokJson(text);
+  };
+
+  const callGrokDirect = async () => {
+    const flightLine = state.flight
+      ? `\nFlight context: airline=${state.flight.airline || "?"}, flight=${state.flight.flightNo || "?"}, arrival=${state.flight.arrival || "?"}.`
+      : "";
+    const userContent = [
+      { type: "text", text: `Reference set: ${state.bag.length} photo${state.bag.length === 1 ? "" : "s"} of my bag from different angles.${flightLine}` },
+      ...state.bag.map((img) => ({ type: "image_url", image_url: { url: img.dataUrl, detail: "high" } })),
+      { type: "text", text: "Now find my bag in this airport tarmac pile:" },
+      { type: "image_url", image_url: { url: state.pile.dataUrl, detail: "high" } },
+    ];
+    const res = await fetch("https://api.x.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.apiKey}` },
+      body: JSON.stringify({
+        model: MODEL, max_tokens: 800, temperature: 0.2,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userContent },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try { const err = await res.json(); if (err?.error) msg = (typeof err.error === "string" ? err.error : err.error.message) || msg; } catch {}
+      throw new Error(msg);
+    }
+    const data = await res.json();
+    const text = (data.choices?.[0]?.message?.content || "").trim();
+    if (!text) throw new Error("Grok returned an empty response.");
+    return parseGrokJson(text);
+  };
+
+  const parseGrokJson = (text) => {
+    try { return normalizeResult(JSON.parse(text)); } catch {}
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (fenced) { try { return normalizeResult(JSON.parse(fenced[1].trim())); } catch {} }
+    const start = text.indexOf("{"); const end = text.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try { return normalizeResult(JSON.parse(text.slice(start, end + 1))); } catch {}
+    }
+    return { location: "Unclear — see notes", matched: [], confidence: "Low", notes: text || "Grok returned an unexpected response.", bbox: null };
+  };
+
+  const normalizeResult = (obj) => {
+    const conf = String(obj.confidence || "").trim().toLowerCase();
+    const confidence = conf.startsWith("h") ? "High" : conf.startsWith("m") ? "Medium" : "Low";
+    let matched = obj.matched;
+    if (typeof matched === "string") matched = [matched];
+    if (!Array.isArray(matched)) matched = [];
+    let bbox = null;
+    if (obj.bbox && typeof obj.bbox === "object") {
+      const { x, y, w, h } = obj.bbox;
+      const valid = [x, y, w, h].every(n => typeof n === "number" && n >= 0 && n <= 100);
+      if (valid && w > 0 && h > 0) bbox = { x, y, w, h };
+    }
+    return {
+      location: String(obj.location || "—").trim(),
+      matched: matched.map(s => String(s).trim()).filter(Boolean),
+      confidence, notes: String(obj.notes || "").trim(), bbox,
+    };
+  };
+
+  // ============== Result ==============
+  const isNotFound = (result) => {
+    // Positive evidence (bbox or matched features) means we found a probable
+    // match — don't show the "not found" card even if notes contain hedging language.
+    if (result.bbox || result.matched.length > 0) return false;
+    if (result.confidence === "Low") return true;
+    const text = (result.location + " " + result.notes).toLowerCase();
+    return /\b(no match|not found|cannot find|couldn'?t find|unable to (find|identify|locate)|no visible match|not present|isn'?t (there|present|visible))\b/.test(text);
+  };
+
+  const labelTextFor = (confidence) => {
+    if (confidence === "High")   return { text: "FOUND HERE",    cls: "high" };
+    if (confidence === "Medium") return { text: "POSSIBLY HERE", cls: "medium" };
+    return { text: "MIGHT BE HERE", cls: "low" };
+  };
+
+  const renderSpotlight = (bbox, confidence) => {
+    const wrap = $("annotated");
+    const label = $("spotlightLabel");
+    const cls = confidence === "High" ? "high" : confidence === "Medium" ? "medium" : "low";
+    wrap.classList.remove("high", "medium", "low", "no-bbox");
+    if (!bbox) {
+      wrap.classList.add("no-bbox");
+      label.hidden = true;
+      return;
+    }
+    wrap.classList.add(cls);
+    const { x, y, w, h } = bbox;
+    const pad = 2;
+    const cx = x + w / 2, cy = y + h / 2;
+    const rx = Math.max(6, w / 2 + pad);
+    const ry = Math.max(6, h / 2 + pad);
+    wrap.style.setProperty("--cx", `${cx}%`);
+    wrap.style.setProperty("--cy", `${cy}%`);
+    wrap.style.setProperty("--rx", `${rx}%`);
+    wrap.style.setProperty("--ry", `${ry}%`);
+    const { text } = labelTextFor(confidence);
+    label.textContent = "";
+    const arrow = document.createElement("span");
+    arrow.className = "arrow";
+    arrow.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+    const txt = document.createElement("span");
+    txt.textContent = text;
+    label.appendChild(txt);
+    label.appendChild(arrow);
+    const labelBelow = (cy - ry) < 18;
+    const connectorLen = 22;
+    label.style.setProperty("--connector-len", `${connectorLen}px`);
+    label.classList.toggle("below", labelBelow);
+    label.classList.toggle("above", !labelBelow);
+    label.style.left = `${cx}%`;
+    if (labelBelow) {
+      label.style.top = `calc(${cy + ry}% + ${connectorLen}px)`;
+      label.style.transform = "translate(-50%, 0)";
+    } else {
+      label.style.top = `calc(${cy - ry}% - ${connectorLen}px)`;
+      label.style.transform = "translate(-50%, -100%)";
+    }
+    label.hidden = false;
+    arrow.style.transform = labelBelow ? "rotate(180deg)" : "none";
+  };
+
+  const formatTime = (d) => `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const formatRef = (d) => {
+    const y = d.getFullYear().toString().slice(2);
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return { ref: `SMB-${y}${m}${day}`, seq: String(Math.floor(Math.random() * 9000) + 1000) };
+  };
+
+  const renderResult = (result) => {
+    const now = new Date();
+    const notFound = isNotFound(result);
+    const pass = $("pass");
+    pass.classList.toggle("not-found", notFound);
+    $("notFoundCard").hidden = !notFound;
+
+    $("resultPileImg").src = state.pile.dataUrl;
+    if (!notFound) renderSpotlight(result.bbox, result.confidence);
+    if (notFound) $("notFoundMsg").textContent = result.notes || "Grok couldn't confidently match your bag to anything in the tarmac photo.";
+
+    $("resultRefThumbs").innerHTML = state.bag.map(b => `<img src="${b.dataUrl}" alt="" />`).join("");
+
+    const conf = result.confidence;
+    const cls = conf === "High" ? "high" : conf === "Medium" ? "medium" : "low";
+    let statusText;
+    if (notFound)              statusText = "NOT FOUND";
+    else if (conf === "High")   statusText = "CONFIRMED";
+    else if (conf === "Medium") statusText = "PROBABLE";
+    else                        statusText = "UNCERTAIN";
+    const statusEl = $("passStatus");
+    statusEl.className = `pass-status ${notFound ? "low" : cls}`;
+    statusEl.textContent = statusText;
+
+    $("metaConfidence").textContent = conf.toUpperCase();
+    $("metaTime").textContent = formatTime(now);
+
+    const arrival = state.flight?.arrival || "";
+    $("routeTo").textContent = arrival || "PILE";
+    $("routeDesc").textContent = arrival ? "Arrival airport" : "Tarmac pile";
+
+    if (state.flight?.flightNo) { $("metaFlightWrap").hidden = false; $("metaFlight").textContent = state.flight.flightNo; }
+    else $("metaFlightWrap").hidden = true;
+    if (state.flight?.arrival) { $("metaArrivalWrap").hidden = false; $("metaArrival").textContent = state.flight.arrival; }
+    else $("metaArrivalWrap").hidden = true;
+
+    $("resLocation").textContent = result.location || "—";
+
+    const ul = $("resMatched");
+    ul.innerHTML = "";
+    if (result.matched.length === 0) {
+      const li = document.createElement("li");
+      li.textContent = "No specific features identified.";
+      li.style.color = "var(--ink-3)";
+      ul.appendChild(li);
+    } else {
+      result.matched.forEach(m => {
+        const li = document.createElement("li");
+        li.textContent = m;
+        ul.appendChild(li);
+      });
+    }
+    if (result.notes) { $("resNotesSection").style.display = ""; $("resNotes").textContent = result.notes; }
+    else { $("resNotesSection").style.display = "none"; }
+
+    const { ref, seq } = formatRef(now);
+    $("stubRef").textContent = ref;
+    $("stubSeq").textContent = seq;
+
+    $("result").classList.add("show");
+    $("loading").classList.remove("show");
+    stopHints();
+    setStatus("READY", "— SEARCH COMPLETE");
+  };
+
+  $("findBtn").addEventListener("click", async () => {
+    if (state.bag.length === 0 || !state.pile) { showToast("Add bag scan and pile photo first."); return; }
+    setStatus("ANALYZING", "— SCANNING TARMAC FOR YOUR BAG");
+    $("loading").classList.add("show");
+    startHints();
+    try {
+      const result = await callGrok();
+      renderResult(result);
+    } catch (err) {
+      $("loading").classList.remove("show");
+      stopHints();
+      setStatus("ERROR", "— " + (err.message || "REQUEST FAILED").slice(0, 40).toUpperCase());
+      showToast(err.message || "Something went wrong.");
+      console.error(err);
+    }
+  });
+
+  $("backBtn").addEventListener("click", () => $("result").classList.remove("show"));
+
+  $("againBtn").addEventListener("click", () => {
+    state.bag = []; state.pile = null;
+    renderBagZone(); renderPileZone();
+    updateFindBtn();
+    $("result").classList.remove("show");
+    window.scrollTo(0, 0);
+  });
+
+  $("shareBtn").addEventListener("click", async () => {
+    const conf = $("metaConfidence").textContent;
+    const loc = $("resLocation").textContent;
+    const matched = Array.from($("resMatched").querySelectorAll("li")).map(li => "• " + li.textContent).join("\n");
+    const notes = $("resNotes").textContent;
+    const text = `SpotMyBag · ${conf} confidence\n\nLocation: ${loc}\n\nMatched:\n${matched}\n\n${notes}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: "SpotMyBag", text }); }
+      catch (e) { if (e.name !== "AbortError") fallbackCopy(text); }
+    } else fallbackCopy(text);
+  });
+
+  $("shareAppBtn").addEventListener("click", async () => {
+    const url = location.href.split("#")[0].split("?")[0];
+    const payload = { title: "SpotMyBag", text: "AI luggage finder — try it on your next flight.", url };
+    if (navigator.share) {
+      try { await navigator.share(payload); } catch (e) { if (e.name !== "AbortError") fallbackCopy(url); }
+    } else fallbackCopy(url);
+  });
+
+  const fallbackCopy = async (text) => {
+    try { await navigator.clipboard.writeText(text); showToast("Copied to clipboard."); }
+    catch { showToast("Sharing not available."); }
+  };
+
+  // ============== PWA ==============
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW registration failed:", err));
+    });
+    let alreadyReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (alreadyReloaded) return;
+      alreadyReloaded = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.type === "SW_UPDATED" && !alreadyReloaded) {
+        alreadyReloaded = true;
+        window.location.reload();
+      }
+    });
+  }
+
+  const isStandalone = () =>
+    window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  let deferredInstall = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    showInstallChip();
+  });
+
+  const showInstallChip = () => {
+    if (isStandalone() || $("installChip")) return;
+    const chip = document.createElement("button");
+    chip.id = "installChip";
+    chip.className = "install-chip";
+    chip.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/>
+      </svg><span>Install</span>`;
+    chip.addEventListener("click", async () => {
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        const { outcome } = await deferredInstall.userChoice;
+        if (outcome === "accepted") chip.remove();
+        deferredInstall = null;
+      } else if (isIOS) showIOSInstallHelp();
+      else showToast("Use your browser menu → Add to Home Screen.");
+    });
+    $("headerActions").insertBefore(chip, $("headerActions").firstChild);
+  };
+
+  const showIOSInstallHelp = () => {
+    const existing = $("iosHelp");
+    if (existing) { existing.classList.add("show"); return; }
+    const el = document.createElement("div");
+    el.id = "iosHelp";
+    el.className = "modal-backdrop show";
+    el.innerHTML = `
+      <div class="modal">
+        <h3>Add to Home Screen</h3>
+        <p>1. Tap the <strong>Share</strong> button in Safari.<br/>
+        2. Scroll down and tap <strong>Add to Home Screen</strong>.<br/>
+        3. Tap <strong>Add</strong>. SpotMyBag launches like a native app.</p>
+        <div class="modal-actions">
+          <button class="modal-save" id="iosHelpClose" style="flex:1;">Got it</button>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+    el.querySelector("#iosHelpClose").addEventListener("click", () => el.classList.remove("show"));
+    el.addEventListener("click", (e) => { if (e.target === el) el.classList.remove("show"); });
+  };
+
+  if (isIOS && !isStandalone()) setTimeout(showInstallChip, 700);
+  window.addEventListener("appinstalled", () => $("installChip")?.remove());
+
+  updateFindBtn();
+})();
+</script>
+
+</body>
+</html>

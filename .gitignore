@@ -1,0 +1,15 @@
+.vercel
+.DS_Store
+node_modules
+*.log
+.env
+.env.local
+.claude/settings.local.json
+
+# Local playwright debug artifacts
+.playwright-mcp/
+spotmybag-*.png
+!og.png
+!apple-touch-icon.png
+!favicon-32.png
+!icon-*.png
